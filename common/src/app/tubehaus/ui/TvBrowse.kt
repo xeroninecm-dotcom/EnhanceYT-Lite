@@ -226,7 +226,7 @@ fun TvExplore(app: AppState) {
     val keys = TOPICS.keys.filter { it != "Music" || !hideMusic }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().padding(start = TV_EDGE, top = 22.dp, bottom = 4.dp)) {
-            TvSearchPill(app)
+            TvSearchPill(app, Modifier)
         }
         if (keys.isEmpty()) { Empty(tr("Nothing to explore")); return@Column }
         TvPinned(lead = 44.dp) {

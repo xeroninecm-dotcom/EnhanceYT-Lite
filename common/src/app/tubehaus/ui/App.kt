@@ -573,6 +573,8 @@ internal fun Shell(app: AppState) {
                   }) { key(app.reload.value) {
                     when (cur) {
                         Screen.Home -> HomeScreen(app)
+                        // the TV rail only; the phone and desktop keep Home
+                        Screen.Explore -> HomeScreen(app)
                         Screen.Shorts -> ShortsScreen(app)
                         Screen.Subs -> SubsScreen(app)
                         Screen.Library -> LibraryScreen(app)
