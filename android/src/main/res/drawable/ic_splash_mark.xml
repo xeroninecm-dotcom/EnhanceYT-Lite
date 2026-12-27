@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- EnhanceYT splash mark: red rounded rectangle with a white play icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp" android:height="160dp"
+    android:viewportWidth="160" android:viewportHeight="160">
+    <path android:fillColor="#FF0033" android:pathData="M56,52 H104 A18,18 0 0 1 122,70 V90 A18,18 0 0 1 104,108 H56 A18,18 0 0 1 38,90 V70 A18,18 0 0 1 56,52 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M68,68 L68,92 L93,80 Z" />
+</vector>

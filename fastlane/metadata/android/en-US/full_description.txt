@@ -1,0 +1,38 @@
+EnhanceYT is a fast, dark video client that needs no Google account and keeps what you watch on your phone.
+
+<b>Design</b>
+<ul>
+<li>Dark Material 3 look with a near-black background, solid surfaces and one red accent (#FF0033)</li>
+<li>Red rounded rectangle logo with a white play icon</li>
+<li>Transparent header and category chips that hide while you scroll down and come back when you scroll up</li>
+<li>16:9 video cards and a horizontal Shorts row on Home</li>
+<li>Bottom navigation: Home, Shorts, Subscriptions, Music and Library</li>
+</ul>
+
+<b>Watching</b>
+<ul>
+<li>Plays videos and live streams with Media3 (ExoPlayer)</li>
+<li>Background play, picture-in-picture and media controls on the lock screen</li>
+<li>Captions, playback speed, and downloads to watch offline</li>
+<li>Works on phones, tablets and Android TV / Google TV</li>
+</ul>
+
+<b>Your own feed</b>
+<ul>
+<li>Subscriptions without an account</li>
+<li>Recommendations worked out on the device from what you watch; nothing leaves it, and you can tell it to forget a video or a channel</li>
+<li>Import subscriptions from Google Takeout (CSV), NewPipe, FreeTube or Invidious, and export them again</li>
+<li>Shorts with their own engine</li>
+</ul>
+
+<b>Calm</b>
+<ul>
+<li>Calm mode and Focus switches</li>
+<li>No startup popups: opens straight to Home in English</li>
+</ul>
+
+<b>Private</b>
+<ul>
+<li>No account, no tracking, no ads</li>
+<li>Optional sync with your own self-hosted server</li>
+</ul>
