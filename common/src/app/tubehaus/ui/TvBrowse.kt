@@ -97,7 +97,8 @@ internal fun TvCard(
     if (app.dismissed(v)) return
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
-    val grow = if (app.platform.weak) { if (focused) 1.025f else 1f } else animateFloatAsState(if (focused) 1.08f else 1f, tween(Motion.SHORT, easing = Motion.standard)).value
+    // Low-RAM TV: no scale effect. Focus is shown by the white frame only (fast, no GPU work).
+    val grow = if (app.platform.weak) 1f else animateFloatAsState(if (focused) 1.08f else 1f, tween(Motion.SHORT, easing = Motion.standard)).value
     val menu = remember { mutableStateOf(false) }
     val calm = app.store.settings.value.calm
     LaunchedEffect(focused) { if (focused) onFocus() }
@@ -182,6 +183,77 @@ internal fun TvShelf(
     }
 }
 
+/** One row of the TV home: a shelf, or a multi-column grid of large 16:9 cards. */
+private class TvRow(
+    val title: String, val items: List<Video>, val more: (() -> Unit)? = null,
+    val grid: Boolean = false, val open: ((Video) -> Unit)? = null,
+)
+
+/**
+ * Recommended videos as a grid of large cards: 4 columns on a wide TV, fewer when the
+ * screen is small, so cards never become too small to read from the sofa.
+ */
+@Composable
+private fun TvGrid(
+    title: String, items: List<Video>, app: AppState, first: FocusRequester? = null, onFocus: (Video) -> Unit = {},
+) {
+    val items = items.distinctBy { it.id }
+    if (items.isEmpty()) return
+    Column(Modifier.fillMaxWidth()) {
+        Text(title, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = TV_EDGE, bottom = 12.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = TV_EDGE)) {
+            val cols = when { maxWidth >= 1000.dp -> 4; maxWidth >= 660.dp -> 3; else -> 2 }
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                items.chunked(cols).forEachIndexed { ri, row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        row.forEachIndexed { ci, v ->
+                            val m = Modifier.weight(1f).let { if (first != null && ri == 0 && ci == 0) it.focusRequester(first) else it }
+                            TvCard(v, app, m, onFocus = { onFocus(v) })
+                        }
+                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Explore on a TV: the topic shelves, each loaded only when the remote reaches it. */
+@Composable
+fun TvExplore(app: AppState) {
+    val first = remember { FocusRequester() }
+    val hideMusic = app.store.settings.value.hideMusicTab
+    val keys = TOPICS.keys.filter { it != "Music" || !hideMusic }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().padding(start = TV_EDGE, top = 22.dp, bottom = 4.dp)) {
+            TvSearchPill(app)
+        }
+        if (keys.isEmpty()) { Empty(tr("Nothing to explore")); return@Column }
+        TvPinned(lead = 44.dp) {
+            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(24.dp), contentPadding = PaddingValues(bottom = 180.dp)) {
+                items(keys.size, key = { keys[it] }) { i ->
+                    TvTopicShelf(app, keys[i], first = if (i == 0) first else null)
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(120); runCatching { first.requestFocus() } }
+}
+
+@Composable
+private fun TvTopicShelf(app: AppState, key: String, first: FocusRequester?) {
+    var items by remember(key) { mutableStateOf<List<Video>>(emptyList()) }
+    var loaded by remember(key) { mutableStateOf(false) }
+    LaunchedEffect(key) {
+        items = runCatching {
+            YouTube.channel(TOPICS[key]!!, null as String?).items.items.filterIsInstance<Video>().filter { !it.short && !it.members }
+        }.getOrDefault(emptyList())
+        loaded = true
+    }
+    if (!loaded) { Busy(); return }
+    if (items.isNotEmpty()) TvShelf(tr(key), items, app, first = first, more = { app.go(Screen.Topic(key)) })
+}
+
 internal val TV_EDGE = 40.dp
 
 /** "See all" on the home's recommendations: the ones shown there first, then more each time the end comes near */
@@ -245,7 +317,8 @@ fun TvHome(app: AppState) {
             coroutineScope {
                 // Low-RAM TV: fetch a smaller first page and only one topic shelf at once.
                 // This avoids a burst of concurrent parsing/network work on the RK3128.
-                val topicNames = if (app.platform.weak) listOf("Music") else listOf("Music", "Live", "Gaming")
+                // Low-RAM TV: one topic shelf at a time; a full TV gets the topic shelves.
+                val topicNames = if (app.platform.weak) listOf("Music") else listOf("Music", "Live", "Gaming", "News", "Sports")
                 val topics = topicNames.map { k ->
                     async { k to runCatching { YouTube.channel(TOPICS[k]!!, null as String?).items.items.filterIsInstance<Video>() }.getOrDefault(emptyList()) }
                 }
@@ -285,17 +358,20 @@ fun TvHome(app: AppState) {
     val rec = TvHomeCache.rec
     val subs = if ("subs" in off) emptyList() else subsFeed.filter { (!it.short || !noShorts) && it.channelId in lib.subs }.take(24)
     val topics = if ("picked" in off) emptyList() else TvHomeCache.topics.toList()
+    val recent = if ("history" in off) emptyList() else lib.hist.take(16).map { it.video() }
 
-    val shelves = buildList<Triple<String, List<Video>, (() -> Unit)?>> {
-        if (cont.isNotEmpty()) add(Triple(tr("Continue watching"), cont, { app.go(Screen.History) }))
+    val shelves = buildList<TvRow> {
+        if (cont.isNotEmpty()) add(TvRow(tr("Continue watching"), cont, { app.go(Screen.History) }, open = { v: Video -> continueVideo(app, v) }))
         val all = { app.go(Screen.Recommended) }
-        if (rec.isNotEmpty()) add(Triple(tr("Recommended for you"), rec.take(16), all))
-        if (subs.isNotEmpty()) add(Triple(tr("Latest from your subscriptions"), subs, { app.go(Screen.Subs) }))
-        for ((k, l) in topics.take(1)) add(Triple(tr(k), l, { app.go(Screen.Topic(k)) }))
-        if (rec.size > 16) add(Triple(tr("More to watch"), rec.drop(16).take(16), all))
-        for ((k, l) in topics.drop(1)) add(Triple(tr(k), l, { app.go(Screen.Topic(k)) }))
+        // Recommended: large cards in a 4-column grid (fewer columns on a small screen)
+        if (rec.isNotEmpty()) add(TvRow(tr("Recommended for you"), rec.take(16), all, grid = true))
+        if (recent.isNotEmpty()) add(TvRow(tr("Recently watched"), recent, { app.go(Screen.History) }))
+        if (subs.isNotEmpty()) add(TvRow(tr("Latest from your subscriptions"), subs, { app.go(Screen.Subs) }))
+        for ((k, l) in topics.take(1)) add(TvRow(tr(k), l, { app.go(Screen.Topic(k)) }))
+        if (rec.size > 16) add(TvRow(tr("More to watch"), rec.drop(16).take(16), all))
+        for ((k, l) in topics.drop(1)) add(TvRow(tr(k), l, { app.go(Screen.Topic(k)) }))
         // and on as far as you go down: more rows come as the last ones show (a feed, not a page with an end)
-        for (part in rec.drop(32).chunked(12)) add(Triple(tr("More to watch"), part, all))
+        for (part in rec.drop(32).chunked(12)) add(TvRow(tr("More to watch"), part, all))
     }
     var more by remember { mutableStateOf(false) }
     suspend fun loadMore() {
@@ -319,7 +395,7 @@ fun TvHome(app: AppState) {
     // the picture behind follows the focus once it rests (a quick run along a row doesn't load each one)
     var rested by remember { mutableStateOf<Video?>(null) }
     LaunchedEffect(hero) { kotlinx.coroutines.delay(if (app.platform.weak) 450 else 200); rested = hero }
-    val shown = rested ?: shelves.firstOrNull()?.second?.firstOrNull()
+    val shown = rested ?: shelves.firstOrNull()?.items?.firstOrNull()
     val weak = app.platform.weak
 
     if (shelves.isEmpty()) {
@@ -360,10 +436,11 @@ fun TvHome(app: AppState) {
                     verticalArrangement = Arrangement.spacedBy(22.dp),
                     contentPadding = PaddingValues(bottom = 200.dp),
                 ) {
-                    items(shelves.size, key = { shelves[it].first + it }) { i ->
-                        val (t, l, more) = shelves[i]
-                        TvShelf(t, l, app, first = if (i == 0) first else null, onFocus = { hero = it }, more = more,
-                            open = if (l === cont) ({ v: Video -> continueVideo(app, v) }) else null)
+                    items(shelves.size, key = { shelves[it].title + it }) { i ->
+                        val row = shelves[i]
+                        val lead = if (i == 0) first else null
+                        if (row.grid) TvGrid(row.title, row.items, app, first = lead, onFocus = { hero = it })
+                        else TvShelf(row.title, row.items, app, first = lead, onFocus = { hero = it }, more = row.more, open = row.open)
                     }
                     if (loading || more) item { Busy() }
                 }

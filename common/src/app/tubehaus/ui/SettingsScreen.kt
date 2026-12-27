@@ -368,8 +368,9 @@ private fun SettingsRows(
     val s by app.store.settings.state.collectAsState()
     fun set(f: (Settings) -> Settings) = app.store.settings.update(f)
     var dialog by remember { mutableStateOf<String?>(null) }
-    val heights = listOf(0, 2160, 1440, 1080, 720, 480, 360, 240, 144)
-    fun hLabel(h: Int) = if (h == 0) tr("Best available") else "${h}p"
+    // TV: Auto is capped at 720p; 1080p is available only when the user picks it by hand.
+    val heights = if (app.platform.tv) listOf(0, 360, 480, 720, 1080) else listOf(0, 2160, 1440, 1080, 720, 480, 360, 240, 144)
+    fun hLabel(h: Int) = if (h == 0) tr(if (app.platform.tv) "Auto (maximum 720p)" else "Best available") else "${h}p"
     val android = app.platform.name == "android"
     val touch = app.platform.touch
     // a phone: no side menu (its pages can't be added to one)
@@ -664,7 +665,18 @@ private fun SettingsRows(
                 Toggle(tr("Volume boost button"), tr(if (touch) "Louder than the phone's highest volume, up to twice" else "Louder than the slider's highest, up to twice"), s.btnBoost) { b -> set { it.copy(btnBoost = b) } }
             }
         }
+        r.row("player", tr("Wi-Fi or network") + " network wifi connection information") {
+            val info = if (app.platform.online()) app.platform.networkInfo().ifEmpty { tr("Connected") } else tr("Offline")
+            Note(tr("Network") + ": " + info)
+        }
         // ------------------------------------------------------------------ quality
+        r.row("quality", tr("Performance mode") + " performance low ram balanced memory device lite") {
+            val opts = listOf("0" to tr("Auto"), "1" to tr("Low RAM"), "2" to tr("Balanced"))
+            Choice(tr("Performance mode"), opts.firstOrNull { it.first == "${s.perfMode}" }?.second ?: tr("Auto"), opts) { c ->
+                set { it.copy(perfMode = c.toInt()) }
+                Perf.mode = c.toInt()
+            }
+        }
         r.row("quality", tr("Quality") + " resolution") { Choice(tr("Quality"), hLabel(s.maxHeight), heights.map { "$it" to hLabel(it) }) { c -> set { it.copy(maxHeight = c.toInt()) }; app.playback.settingsChanged(keepHeight = false) } }
         // which wins when the limit allows a bigger picture at 30 fps or a smaller one at 60 (#411)
         r.row("quality", tr("Frame rate") + " fps 60 smooth") {
@@ -924,6 +936,13 @@ private fun SettingsRows(
         r.row("data", tr("Manage subscriptions")) { SItem(tr("Manage subscriptions"), tr("Remove channels, or all of them")) { app.go(Screen.ManageSubs) } }
         r.row("data", tr("Export") + " backup") { SItem(tr("Export"), tr("A backup you can import here, into EnhanceYT on a server, or into other apps")) { dialog = "export" } }
         r.row("data", tr("Clear watch history") + " history") { SItem(tr("Clear watch history"), "") { dialog = "clear" } }
+        r.row("data", tr("Clear thumbnail cache") + " image picture cache storage") {
+            SItem(tr("Clear thumbnail cache"), tr("Removes saved thumbnails and pictures. They load again as you browse.")) {
+                app.platform.clearImageCache { ok ->
+                    app.toast(tr(if (ok) "Thumbnail cache cleared" else "Couldn't clear the cache"))
+                }
+            }
+        }
         r.row("data", tr("Erase everything") + " reset wipe delete all data start over") { SItem(tr("Erase everything"), tr("Subscriptions, history, playlists, what EnhanceYT learned and settings, on this device")) { dialog = "erase" } }
         r.group("data", tr("People on this device"))
         r.row("data", tr("People on this device") + " family household profile account switch user") { PeopleItems(app) }

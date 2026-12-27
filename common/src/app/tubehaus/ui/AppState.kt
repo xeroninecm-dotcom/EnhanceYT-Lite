@@ -68,6 +68,8 @@ sealed interface Screen {
     data object Stats : Screen
     /** the TV home's recommendations as a page of their own, more coming as you go down */
     data object Recommended : Screen
+    /** the TV rail's Explore: the topic shelves (Music, Gaming, Sports, News, Live) */
+    data object Explore : Screen
     /** the bell: new uploads from the subscriptions since it was last opened */
     data object Notifications : Screen
     /** what a paid YouTube plan sells and EnhanceYT does for free, each with its switch */
@@ -116,6 +118,8 @@ class AppState(val platform: Platform, val store: Store, private val parent: App
 
     /** the language of the app's words, and the language and region YouTube is asked in */
     fun useLanguage(s: Settings) {
+        // Performance mode drives the lite (weak-device) profile of the platform and player.
+        Perf.mode = s.perfMode
         val lang = s.lang.ifEmpty { "en" }
         L.lang = lang
         InnerTube.hl = if (lang == "zh") "zh-CN" else lang

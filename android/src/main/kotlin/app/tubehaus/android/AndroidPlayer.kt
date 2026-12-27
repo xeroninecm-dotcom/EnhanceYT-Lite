@@ -63,6 +63,7 @@ import app.tubehaus.engine.Format
 import app.tubehaus.engine.Net
 import app.tubehaus.engine.Stream
 import app.tubehaus.engine.YouTube
+import app.tubehaus.ui.Perf
 import app.tubehaus.ui.PlayOptions
 import app.tubehaus.ui.PlayerState
 import app.tubehaus.ui.VideoPlayer
@@ -114,7 +115,11 @@ class AndroidPlayer(private val ctx: Context) : VideoPlayer {
      * it crashed after a few minutes of video (#99). So at most a third of it, and such a device counts as [weak].
      */
     private val heap = Runtime.getRuntime().maxMemory()
-    private val weak: Boolean by lazy {
+    /** Settings → Performance mode: Low RAM forces the lite profile. */
+    private val weak: Boolean
+        get() = Perf.mode == 1 || deviceWeak || smallTv
+
+    private val deviceWeak: Boolean by lazy {
         heap <= 300L * 1024 * 1024 ||
             (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
     }

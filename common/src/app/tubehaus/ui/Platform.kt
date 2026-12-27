@@ -110,6 +110,10 @@ interface Platform {
     fun resetBrightness() {}
     /** whether there is a network at all; true where the device can't tell */
     fun online(): Boolean = true
+    /** the network type for Settings ("Wi-Fi", "Ethernet", "Mobile data"); empty when unknown */
+    fun networkInfo(): String = ""
+    /** clears the thumbnail memory and disk cache; calls [done] when finished */
+    fun clearImageCache(done: (Boolean) -> Unit) { done(false) }
     /** reads [text] aloud in [lang] (Voice-over); [canSpeak] false: this device has no voice for the app */
     val canSpeak: Boolean get() = false
     fun speak(text: String, lang: String, rate: Float) {}
@@ -319,6 +323,14 @@ interface VideoPlayer {
     /** Just the picture: the controls on top of it are drawn in Compose (PlayerControls.kt). */
     @Composable
     fun View(modifier: Modifier)
+}
+
+/**
+ * Performance mode from Settings: 0 Auto, 1 Low RAM, 2 Balanced.
+ * The Android platform and player read it to choose the lite (weak-device) profile.
+ */
+object Perf {
+    @Volatile var mode: Int = 0
 }
 
 val LocalPlatform = staticCompositionLocalOf<Platform> { error("no platform") }

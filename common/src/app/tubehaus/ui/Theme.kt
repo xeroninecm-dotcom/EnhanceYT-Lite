@@ -46,7 +46,7 @@ val accentSoft: Color
 /** kept for source compatibility with the old look selector; always the EnhanceYT design */
 val LocalLook = androidx.compose.runtime.compositionLocalOf { 0 }
 
-// The EnhanceYT palette: background #0B0B0B, surface #141414, elevated surface #1C1C1C,
+// The EnhanceYT palette: background #101010, surface #1E1E1E, elevated surface #262626,
 // accent #FF0033, primary text #FFFFFF, secondary text #AAAAAA.
 private val enhance = darkColorScheme(
     primary = Teal, onPrimary = OnEnhance,
@@ -54,14 +54,14 @@ private val enhance = darkColorScheme(
     secondary = EnhanceTurquoiseBright, onSecondary = Color(0xFF3A0910),
     secondaryContainer = Color(0xFF2E1418), onSecondaryContainer = Color(0xFFFFDADF),
     tertiary = Color(0xFFE7BDBB), onTertiary = Color(0xFF442A27),
-    background = Color(0xFF0B0B0B), onBackground = Color(0xFFFFFFFF),
-    surface = Color(0xFF141414), onSurface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFF1C1C1C), onSurfaceVariant = Color(0xFFAAAAAA),
-    surfaceContainerLowest = Color(0xFF0B0B0B), surfaceContainerLow = Color(0xFF101010),
-    surfaceContainer = Color(0xFF141414), surfaceContainerHigh = Color(0xFF1C1C1C),
-    surfaceContainerHighest = Color(0xFF242424),
+    background = Color(0xFF101010), onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF1E1E1E), onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF2A2A2A), onSurfaceVariant = Color(0xFFAAAAAA),
+    surfaceContainerLowest = Color(0xFF101010), surfaceContainerLow = Color(0xFF161616),
+    surfaceContainer = Color(0xFF1E1E1E), surfaceContainerHigh = Color(0xFF262626),
+    surfaceContainerHighest = Color(0xFF303030),
     surfaceTint = Teal,
-    outline = Color(0xFF2E2E2E), outlineVariant = Color(0xFF232323),
+    outline = Color(0xFF333333), outlineVariant = Color(0xFF282828),
     inverseSurface = Color(0xFFEDEDED), inverseOnSurface = Color(0xFF121212),
     inversePrimary = Color(0xFF9E1C2A),
     error = Color(0xFFFF6B6B), onError = Color(0xFF330000),

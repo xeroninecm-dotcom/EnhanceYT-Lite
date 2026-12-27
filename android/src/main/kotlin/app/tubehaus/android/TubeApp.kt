@@ -33,6 +33,7 @@ import android.provider.Settings
 import android.view.WindowManager
 import app.tubehaus.data.Store
 import app.tubehaus.ui.AppState
+import app.tubehaus.ui.Perf
 import app.tubehaus.ui.Platform
 import app.tubehaus.ui.VideoPlayer
 import app.tubehaus.ui.Caster
@@ -130,7 +131,10 @@ class AndroidPlatform(private val app: Application) : Platform {
     // Android's developer or accessibility setting that turns animations off (the animator scale at 0)
     override val stillScreen: Boolean
         get() = runCatching { android.provider.Settings.Global.getFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
-    override val weak: Boolean by lazy {
+    override val weak: Boolean
+        get() = Perf.mode == 1 || deviceWeak
+
+    private val deviceWeak: Boolean by lazy {
         val am = app.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         // TV sticks with 1.5 to 2 GB (Chromecast HD, Fire TV Stick 4K Max) may give an app a large heap and still
         // have a slow GPU: count them as small too (#142)
@@ -405,6 +409,31 @@ class AndroidPlatform(private val app: Application) : Platform {
         val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }.getOrDefault(true)
+
+    override fun networkInfo(): String = runCatching {
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return@runCatching ""
+        val kind = when {
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
+            else -> "Connected"
+        }
+        val kbps = caps.linkDownstreamBandwidthKbps
+        if (kbps > 0) "$kind (${kbps / 1000} Mbps)" else kind
+    }.getOrDefault("")
+
+    override fun clearImageCache(done: (Boolean) -> Unit) {
+        Thread {
+            val ok = runCatching {
+                val loader = coil3.SingletonImageLoader.get(app)
+                loader.memoryCache?.clear()
+                kotlinx.coroutines.runBlocking { loader.diskCache?.clear() }
+                true
+            }.getOrDefault(false)
+            done(ok)
+        }.start()
+    }
 
     // the device's own text-to-speech, started with the first line it is to read
     private var tts: android.speech.tts.TextToSpeech? = null

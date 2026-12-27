@@ -94,22 +94,14 @@ private data class TvTab(val screen: Screen, val label: String, val icon: Symbol
 
 @Composable
 private fun tvTabs(app: AppState): List<TvTab> {
-    val calm = app.store.settings.value.homeOff
     return buildList {
-        add(TvTab(Screen.Search(), tr("Search"), Sym.Search))
+        // Classic TV rail: a short, fixed list. Search sits at the top of Home.
         add(TvTab(Screen.Home, tr("Home"), Sym.Home))
-        if (!app.noShorts) add(TvTab(Screen.Shorts, tr("Shorts"), Sym.Bolt))
+        add(TvTab(Screen.Explore, tr("Explore"), Sym.Feed))
         add(TvTab(Screen.Subs, tr("Subscriptions"), Sym.Subscriptions))
-        add(TvTab(Screen.Library, tr("Library"), Sym.VideoLibrary))
-        if (!calm) {
-            if (!app.store.settings.value.hideMusicTab) add(TvTab(Screen.Music, tr("Music"), Sym.Music))
-            add(TvTab(Screen.Topic("Live"), tr("Live"), Sym.LiveTv))
-            add(TvTab(Screen.Topic("Gaming"), tr("Gaming"), Sym.Gaming))
-            add(TvTab(Screen.Topic("News"), tr("News"), Sym.News))
-            add(TvTab(Screen.Topic("Sports"), tr("Sports"), Sym.Trophy))
-            add(TvTab(Screen.Topic("Learning"), tr("Learning"), Sym.School))
-            add(TvTab(Screen.Topic("Fashion & beauty"), tr("Fashion & beauty"), Sym.Apparel))
-        }
+        add(TvTab(Screen.History, tr("History"), Sym.History))
+        add(TvTab(Screen.Playlists, tr("Playlists"), Sym.PlaylistPlay))
+        if (!app.noShorts) add(TvTab(Screen.Shorts, tr("Shorts"), Sym.Bolt))
     }
 }
 
@@ -205,6 +197,7 @@ fun TvApp(app: AppState) {
                     key(cur) {
                         when (cur) {
                             Screen.Home -> TvHome(app)
+                            Screen.Explore -> TvExplore(app)
                             Screen.Subs -> TvSubs(app)
                             Screen.Library -> TvLibrary(app)
                             is Screen.Search -> TvSearch(app, cur.query)
@@ -271,12 +264,8 @@ private fun TvPage(title: String?, content: @Composable () -> Unit) {
 internal fun TvRail(app: AppState, root: Screen?, req: FocusRequester, open: Boolean, onFocus: (Boolean) -> Unit, toContent: () -> Unit) {
     val width by animateDpAsState(if (open) 248.dp else RAIL, tween(Motion.MEDIUM, easing = Motion.standard))
     val tabs = tvTabs(app)
-    val selected = tabs.indexOfFirst { t ->
-        when (val s = t.screen) {
-            is Screen.Search -> root is Screen.Search
-            else -> s == root
-        }
-    }.let { if (it < 0 && root == Screen.Settings) -2 else it }
+    val selected = tabs.indexOfFirst { t -> t.screen == root }
+        .let { if (it < 0 && root == Screen.Settings) -2 else it }
     val first = remember { FocusRequester() }
     val pick = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
     val settingsReq = remember { FocusRequester() }
